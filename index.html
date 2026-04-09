@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerador de Resumos com IA</title>
+  <style>
+    /* ===== Reset & Base ===== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #f0f4f8;
+      --surface: #ffffff;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-light: #eef2ff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --success: #10b981;
+      --error: #ef4444;
+      --error-light: #fef2f2;
+      --shadow: 0 4px 24px rgba(99, 102, 241, 0.08);
+      --radius: 14px;
+      --radius-sm: 8px;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 60px;
+    }
+
+    /* ===== Header ===== */
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 56px;
+      height: 56px;
+      background: var(--primary);
+      border-radius: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+    }
+
+    .logo svg {
+      width: 28px;
+      height: 28px;
+      fill: white;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    header p {
+      font-size: 1rem;
+      color: var(--text-muted);
+    }
+
+    /* ===== Main Card ===== */
+    main {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px;
+      border: 1px solid var(--border);
+    }
+
+    /* ===== Labels ===== */
+    .field-label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 10px;
+      letter-spacing: 0.01em;
+    }
+
+    .char-count {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 400;
+      margin-left: 6px;
+    }
+
+    /* ===== Textarea ===== */
+    #inputText {
+      width: 100%;
+      min-height: 200px;
+      resize: vertical;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: var(--text);
+      background: #fafbfc;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      font-family: inherit;
+      outline: none;
+    }
+
+    #inputText:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+      background: #fff;
+    }
+
+    #inputText::placeholder {
+      color: #b0bec5;
+    }
+
+    /* ===== Button ===== */
+    #summarizeBtn {
+      width: 100%;
+      padding: 14px 24px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
+      margin-top: 16px;
+      letter-spacing: 0.01em;
+    }
+
+    #summarizeBtn:hover:not(:disabled) {
+      background: var(--primary-hover);
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+      transform: translateY(-1px);
+    }
+
+    #summarizeBtn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    #summarizeBtn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* ===== Spinner ===== */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255,255,255,0.35);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ===== Status Messages ===== */
+    .status-loading {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--primary-light);
+      border: 1px solid #c7d2fe;
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-size: 0.9rem;
+      color: var(--primary);
+      font-weight: 500;
+    }
+
+    .status-loading .spinner-inline {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid #c7d2fe;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .status-error {
+      background: var(--error-light);
+      border: 1px solid #fecaca;
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-size: 0.9rem;
+      color: var(--error);
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* ===== Result Card ===== */
+    .result-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px;
+      border: 1px solid #c7d2fe;
+      animation: fadeSlideIn 0.3s ease;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .result-title {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .result-title svg {
+      width: 16px;
+      height: 16px;
+      fill: var(--primary);
+    }
+
+    /* ===== Copy Button ===== */
+    #copyBtn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    #copyBtn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-light);
+    }
+
+    #copyBtn.copied {
+      border-color: var(--success);
+      color: var(--success);
+      background: #ecfdf5;
+    }
+
+    #copyBtn svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* ===== Summary Text ===== */
+    #summaryText {
+      font-size: 0.975rem;
+      line-height: 1.75;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ===== Hidden ===== */
+    .hidden {
+      display: none !important;
+    }
+
+    /* ===== Footer ===== */
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: #94a3b8;
+    }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 480px) {
+      h1 { font-size: 1.5rem; }
+      .card, .result-card { padding: 20px; }
+      body { padding: 24px 12px 48px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cabeçalho -->
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M9 4h6a1 1 0 0 1 1 1v1h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1V5a1 1 0 0 1 1-1zm0 3H7v9h10V7h-2v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V7zm2-2v2h2V5h-2zm-1 6h4a.5.5 0 0 1 0 1H10a.5.5 0 0 1 0-1zm0 2.5h4a.5.5 0 0 1 0 1H10a.5.5 0 0 1 0-1zm0 2.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1 0-1z"/>
+      </svg>
+    </div>
+    <h1>Gerador de Resumos com IA</h1>
+    <p>Cole seu texto abaixo e obtenha um resumo inteligente em segundos.</p>
+  </header>
+
+  <!-- Formulário principal -->
+  <main>
+    <div class="card">
+      <label class="field-label" for="inputText">
+        Texto para resumir
+        <span class="char-count" id="charCount">0 caracteres</span>
+      </label>
+      <textarea
+        id="inputText"
+        placeholder="Cole ou escreva aqui o texto que deseja resumir..."
+        spellcheck="true"
+      ></textarea>
+
+      <button id="summarizeBtn" type="button">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width:18px;height:18px;flex-shrink:0">
+          <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l.217-.068a2 2 0 011.266.082l.806.322A2 2 0 009 19.07V18a1 1 0 112 0v1.07a2 2 0 001.436-.681l.806-.322a2 2 0 011.266-.082l.217.068a1 1 0 001.17-1.409l-7-14z" />
+        </svg>
+        Resumir com IA
+      </button>
+    </div>
+
+    <!-- Mensagem de carregamento -->
+    <div id="loadingMsg" class="status-loading hidden">
+      <div class="spinner-inline"></div>
+      Gerando resumo, aguarde um momento...
+    </div>
+
+    <!-- Mensagem de erro -->
+    <div id="errorMsg" class="status-error hidden">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width:18px;height:18px;flex-shrink:0">
+        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
+      </svg>
+      <span id="errorText">Ocorreu um erro ao gerar o resumo.</span>
+    </div>
+
+    <!-- Área de resultado -->
+    <div id="resultCard" class="result-card hidden">
+      <div class="result-header">
+        <span class="result-title">
+          <svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z"/>
+          </svg>
+          Resumo Gerado
+        </span>
+        <button id="copyBtn" type="button" title="Copiar resumo">
+          <svg id="copyIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z" />
+            <path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z" />
+          </svg>
+          <span id="copyLabel">Copiar</span>
+        </button>
+      </div>
+      <p id="summaryText"></p>
+    </div>
+  </main>
+
+  <footer>
+    Powered by IA via n8n &mdash; Gerador de Resumos
+  </footer>
+
+  <script>
+    // ===================================================
+    // CONFIGURAÇÃO — altere a URL do webhook do n8n aqui
+    // ===================================================
+    const WEBHOOK_URL = "https://gabrielkkj.app.n8n.cloud/webhook/resumir-texto";
+
+    // Referências aos elementos do DOM
+    const inputText    = document.getElementById("inputText");
+    const summarizeBtn = document.getElementById("summarizeBtn");
+    const loadingMsg   = document.getElementById("loadingMsg");
+    const errorMsg     = document.getElementById("errorMsg");
+    const errorText    = document.getElementById("errorText");
+    const resultCard   = document.getElementById("resultCard");
+    const summaryText  = document.getElementById("summaryText");
+    const copyBtn      = document.getElementById("copyBtn");
+    const copyLabel    = document.getElementById("copyLabel");
+    const charCount    = document.getElementById("charCount");
+
+    // ===================================================
+    // Contador de caracteres em tempo real
+    // ===================================================
+    inputText.addEventListener("input", () => {
+      const len = inputText.value.length;
+      charCount.textContent = len.toLocaleString("pt-BR") + " caractere" + (len !== 1 ? "s" : "");
+    });
+
+    // ===================================================
+    // Funções auxiliares de UI
+    // ===================================================
+    function showLoading() {
+      loadingMsg.classList.remove("hidden");
+      errorMsg.classList.add("hidden");
+      resultCard.classList.add("hidden");
+      summarizeBtn.disabled = true;
+
+      // Troca ícone pelo spinner no botão
+      summarizeBtn.innerHTML = `
+        <div class="spinner"></div>
+        Gerando resumo...
+      `;
+    }
+
+    function hideLoading() {
+      loadingMsg.classList.add("hidden");
+      summarizeBtn.disabled = false;
+
+      // Restaura ícone original no botão
+      summarizeBtn.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" style="width:18px;height:18px;flex-shrink:0">
+          <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l.217-.068a2 2 0 011.266.082l.806.322A2 2 0 009 19.07V18a1 1 0 112 0v1.07a2 2 0 001.436-.681l.806-.322a2 2 0 011.266-.082l.217.068a1 1 0 001.17-1.409l-7-14z" />
+        </svg>
+        Resumir com IA
+      `;
+    }
+
+    function showError(msg) {
+      errorText.textContent = msg;
+      errorMsg.classList.remove("hidden");
+    }
+
+    function showResult(text) {
+      summaryText.textContent = text;
+      resultCard.classList.remove("hidden");
+
+      // Rolagem suave até o resultado
+      resultCard.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // ===================================================
+    // Lógica principal — clique no botão Resumir
+    // ===================================================
+    summarizeBtn.addEventListener("click", async () => {
+      const texto = inputText.value.trim();
+
+      // Validação básica: campo não pode estar vazio
+      if (!texto) {
+        inputText.focus();
+        inputText.style.borderColor = "#ef4444";
+        setTimeout(() => { inputText.style.borderColor = ""; }, 1500);
+        return;
+      }
+
+      // Limpa estado anterior e mostra carregamento
+      showLoading();
+
+      try {
+        // Envia o texto para o webhook do n8n via POST
+        const response = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ texto })
+        });
+
+        // Verifica se a resposta HTTP foi bem-sucedida
+        if (!response.ok) {
+          throw new Error(`Erro HTTP ${response.status}: ${response.statusText}`);
+        }
+
+        // Faz o parse do JSON retornado pelo n8n
+        const data = await response.json();
+
+        // Valida o campo "resumo" na resposta
+        if (!data || typeof data.resumo !== "string" || !data.resumo.trim()) {
+          throw new Error("A resposta do servidor não contém um resumo válido.");
+        }
+
+        // Exibe o resumo gerado na tela
+        showResult(data.resumo.trim());
+
+      } catch (err) {
+        // Determina a mensagem de erro mais adequada
+        let msg = "Não foi possível conectar ao servidor. Verifique a URL do webhook e tente novamente.";
+
+        if (err instanceof TypeError && err.message.includes("fetch")) {
+          msg = "Falha na conexão. Verifique sua internet ou a URL do webhook.";
+        } else if (err.message) {
+          msg = err.message;
+        }
+
+        showError(msg);
+      } finally {
+        // Sempre oculta o estado de carregamento ao terminar
+        hideLoading();
+      }
+    });
+
+    // ===================================================
+    // Botão de copiar resumo para a área de transferência
+    // ===================================================
+    copyBtn.addEventListener("click", async () => {
+      const text = summaryText.textContent;
+      if (!text) return;
+
+      try {
+        // Usa a API moderna de clipboard (requer HTTPS ou localhost)
+        await navigator.clipboard.writeText(text);
+        copyBtn.classList.add("copied");
+        copyLabel.textContent = "Copiado!";
+      } catch {
+        // Fallback para navegadores mais antigos
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        copyBtn.classList.add("copied");
+        copyLabel.textContent = "Copiado!";
+      }
+
+      // Reseta o botão após 2 segundos
+      setTimeout(() => {
+        copyBtn.classList.remove("copied");
+        copyLabel.textContent = "Copiar";
+      }, 2000);
+    });
+
+    // ===================================================
+    // Atalho de teclado: Ctrl+Enter (ou Cmd+Enter) para resumir
+    // ===================================================
+    inputText.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        summarizeBtn.click();
+      }
+    });
+  </script>
+
+</body>
+</html>
